@@ -1,6 +1,6 @@
 # 埃及神話插畫圖檔生成進度與清單記錄 (Image Inventory)
 
-> 最後更新時間：2026-11-16 07:39 (Local Time)  
+> 最後更新時間：2026-12-06 22:07 (Local Time)  
 > 說明：本文件詳細記錄古埃及 36 部神話繪本（包含 6 部神祇關係重大企劃 + 30 位神祇專屬本傳，共 576 幕）之配圖產生進度。系統在插圖未產生前會自動以**古埃及星象符文意境卡**完美呈現。
 
 ---
@@ -12,8 +12,8 @@
 | **神祇關係特別企劃** | **6 部** | 九柱神家族大族譜、太陽神之眼、心臟羽毛審判、荷魯斯大戰賽特、神殿的一天、神靈動物使者 |
 | **神祇英雄本傳** | **30 部** | 包含太陽神拉、貓咪女神巴斯特、胡狼神阿努比斯等 30 位個別故事 |
 | **總收錄故事** | **36 部** | 總計 576 幕大篇幅故事 |
-| **已生成高清圖片** | **237 張** | 包含太陽神拉 16 幕全數完成、巴斯特前 8 幕、阿努比斯前 4 幕 |
-| **待產生插圖檔案** | **339 張** | 目前以古埃及神聖意境卡無縫替代 |
+| **已生成高清圖片** | **383 張** | 包含太陽神拉 16 幕全數完成、巴斯特前 8 幕、阿努比斯前 4 幕 |
+| **待產生插圖檔案** | **193 張** | 目前以古埃及神聖意境卡無縫替代 |
 
 ---
 
@@ -50,16 +50,16 @@
 | anput | **沙漠母狼安普特 (Anput)** | [`stories/anput.html`](stories/anput.html) | 16 幕 | 16 張 | 🟢 完成 (16/16) |
 | ptah | **工匠造物神普塔 (Ptah)** | [`stories/ptah.html`](stories/ptah.html) | 16 幕 | 16 張 | 🟢 完成 (16/16) |
 | khnum | **公羊陶藝神庫奴姆 (Khnum)** | [`stories/khnum.html`](stories/khnum.html) | 16 幕 | 16 張 | 🟢 完成 (16/16) |
-| nut | **星空女神努特 (Nut)** | [`stories/nut.html`](stories/nut.html) | 16 幕 | 13 張 | 🟡 部分完成 (13/16) |
-| geb | **大地之神蓋布 (Geb)** | [`stories/geb.html`](stories/geb.html) | 16 幕 | 0 張 | ⚪ 意境卡替代中 (0/16) |
-| shu | **風與空氣之神休 (Shu)** | [`stories/shu.html`](stories/shu.html) | 16 幕 | 0 張 | ⚪ 意境卡替代中 (0/16) |
-| tefnut | **雨水與晨露女神泰芙努特 (Tefnut)** | [`stories/tefnut.html`](stories/tefnut.html) | 16 幕 | 0 張 | ⚪ 意境卡替代中 (0/16) |
-| khepri | **聖甲蟲神凱布利 (Khepri)** | [`stories/khepri.html`](stories/khepri.html) | 16 幕 | 0 張 | ⚪ 意境卡替代中 (0/16) |
-| atum | **黃昏創造神阿圖姆 (Atum)** | [`stories/atum.html`](stories/atum.html) | 16 幕 | 0 張 | ⚪ 意境卡替代中 (0/16) |
-| taweret | **河馬守護女神塔沃里特 (Taweret)** | [`stories/taweret.html`](stories/taweret.html) | 16 幕 | 0 張 | ⚪ 意境卡替代中 (0/16) |
-| bes | **歡樂矮人矮神貝斯 (Bes)** | [`stories/bes.html`](stories/bes.html) | 16 幕 | 0 張 | ⚪ 意境卡替代中 (0/16) |
-| serket | **蠍子女神塞勒凱特 (Serket)** | [`stories/serket.html`](stories/serket.html) | 16 幕 | 0 張 | ⚪ 意境卡替代中 (0/16) |
-| khonsu | **月亮旅者孔蘇 (Khonsu)** | [`stories/khonsu.html`](stories/khonsu.html) | 16 幕 | 0 張 | ⚪ 意境卡替代中 (0/16) |
+| nut | **星空女神努特 (Nut)** | [`stories/nut.html`](stories/nut.html) | 16 幕 | 16 張 | 🟢 完成 (16/16) |
+| geb | **大地之神蓋布 (Geb)** | [`stories/geb.html`](stories/geb.html) | 16 幕 | 16 張 | 🟢 完成 (16/16) |
+| shu | **風與空氣之神休 (Shu)** | [`stories/shu.html`](stories/shu.html) | 16 幕 | 16 張 | 🟢 完成 (16/16) |
+| tefnut | **雨水與晨露女神泰芙努特 (Tefnut)** | [`stories/tefnut.html`](stories/tefnut.html) | 16 幕 | 16 張 | 🟢 完成 (16/16) |
+| khepri | **聖甲蟲神凱布利 (Khepri)** | [`stories/khepri.html`](stories/khepri.html) | 16 幕 | 16 張 | 🟢 完成 (16/16) |
+| atum | **黃昏創造神阿圖姆 (Atum)** | [`stories/atum.html`](stories/atum.html) | 16 幕 | 16 張 | 🟢 完成 (16/16) |
+| taweret | **河馬守護女神塔沃里特 (Taweret)** | [`stories/taweret.html`](stories/taweret.html) | 16 幕 | 16 張 | 🟢 完成 (16/16) |
+| bes | **歡樂矮人矮神貝斯 (Bes)** | [`stories/bes.html`](stories/bes.html) | 16 幕 | 16 張 | 🟢 完成 (16/16) |
+| serket | **蠍子女神塞勒凱特 (Serket)** | [`stories/serket.html`](stories/serket.html) | 16 幕 | 16 張 | 🟢 完成 (16/16) |
+| khonsu | **月亮旅者孔蘇 (Khonsu)** | [`stories/khonsu.html`](stories/khonsu.html) | 16 幕 | 15 張 | 🟡 部分完成 (15/16) |
 | nephthys | **黑夜守望女神奈芙蒂斯 (Nephthys)** | [`stories/nephthys.html`](stories/nephthys.html) | 16 幕 | 0 張 | ⚪ 意境卡替代中 (0/16) |
 | amun | **隱秘之王阿蒙 (Amun)** | [`stories/amun.html`](stories/amun.html) | 16 幕 | 0 張 | ⚪ 意境卡替代中 (0/16) |
 | maat | **真理羽毛女神瑪特 (Ma'at)** | [`stories/maat.html`](stories/maat.html) | 16 幕 | 0 張 | ⚪ 意境卡替代中 (0/16) |
