@@ -1,0 +1,20 @@
+# Build outputs
+build/
+build_baremetal/
+**/bin/
+**/obj/
+**/dist/
+**/node_modules/
+
+# User-space toolchains & west workspace external modules
+.venv/
+.tools/
+.west/
+modules/
+bootloader/
+tools/
+
+# Runtime sockets & captures
+*.sock
+*.vcd
+*.log

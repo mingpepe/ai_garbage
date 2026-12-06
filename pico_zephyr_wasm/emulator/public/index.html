@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RP2040js + Zephyr + Wasm3 — I2C Logic Analyzer</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #121826;
+      --panel-alt: #182032;
+      --border: #26324d;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --scl: #38bdf8;
+      --sda: #34d399;
+      --accent: #6366f1;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+    }
+    .badge.ok { color: #34d399; border-color: #065f46; background: #064e3b66; }
+    .badge.err { color: #f87171; border-color: #7f1d1d; background: #450a0a66; }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    button, label.toggle {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover, label.toggle:hover { border-color: var(--accent); }
+    .wave-container {
+      position: relative;
+      height: 290px;
+      min-height: 240px;
+      background: #070a10;
+      border-bottom: 1px solid var(--border);
+    }
+    canvas#waveCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    canvas#waveCanvas:active { cursor: grabbing; }
+    .wave-hint {
+      position: absolute;
+      right: 12px;
+      top: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      pointer-events: none;
+      background: #0b0f17cc;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .bottom-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr;
+      overflow: hidden;
+    }
+    .pane {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .pane:last-child { border-right: none; }
+    .pane-header {
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+    }
+    .pane-body {
+      flex: 1;
+      overflow: auto;
+      padding: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      text-align: left;
+      padding: 5px 8px;
+      border-bottom: 1px solid #1e293b;
+      white-space: nowrap;
+    }
+    th {
+      color: var(--muted);
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+    }
+    tr.tx-row { cursor: pointer; }
+    tr.tx-row:hover { background: #1e293b88; }
+    tr.tx-row.selected { background: #312e8166; }
+    .reg-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 4px;
+      font-size: 11px;
+    }
+    .reg-cell {
+      padding: 4px;
+      background: var(--panel);
+      border: 1px solid #1e293b;
+      border-radius: 4px;
+      text-align: center;
+    }
+    .reg-cell .addr { color: var(--muted); font-size: 9px; display: block; }
+    .reg-cell.nonzero { border-color: #3b82f688; background: #17255466; }
+    .reg-cell.hot { border-color: #34d399; background: #064e3b88; }
+    pre#uartLog {
+      font-size: 11px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">
+      <span>RP2040js I2C0 Logic Analyzer</span>
+      <span id="fwBadge" class="badge ok">FW: zephyr</span>
+      <span id="wsStatus" class="badge">Connecting...</span>
+      <span id="usbStatus" class="badge">USB: Disconnected</span>
+      <span id="txCountBadge" class="badge">0 Transactions</span>
+    </div>
+    <div class="toolbar">
+      <button id="switchZephyrBtn">FW: Zephyr+Wasm3</button>
+      <button id="switchBmBtn">FW: Baremetal+Wasm3</button>
+      <label class="toggle">
+        <input type="checkbox" id="compressIdle" checked />
+        Compress Idle Gaps
+      </label>
+      <button id="fitBtn">Fit All</button>
+      <button id="zoomInBtn">Zoom +</button>
+      <button id="zoomOutBtn">Zoom -</button>
+      <button id="vcdBtn">Download .VCD</button>
+      <button id="clearBtn">Clear</button>
+    </div>
+  </header>
+
+  <div class="wave-container">
+    <canvas id="waveCanvas"></canvas>
+    <div class="wave-hint" id="cursorReadout">Wheel: Zoom | Drag: Pan | Click row: Focus Tx</div>
+  </div>
+
+  <div class="bottom-grid">
+    <div class="pane">
+      <div class="pane-header">
+        <span>DECODED I2C0 TRANSACTIONS (GP4 SDA / GP5 SCL)</span>
+        <span>Click to inspect</span>
+      </div>
+      <div class="pane-body" style="padding: 0;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Start (µs)</th>
+              <th>Dur (µs)</th>
+              <th>Addr</th>
+              <th>Decoded Protocol Summary</th>
+            </tr>
+          </thead>
+          <tbody id="txTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="pane">
+      <div class="pane-header">
+        <span>VIRTUAL SLAVE 0x42 REGISTER MAP (0x00..0x3F)</span>
+        <span id="lastRegSpan">WHO_AM_I=0xA5</span>
+      </div>
+      <div class="pane-body">
+        <div id="regGrid" class="reg-grid"></div>
+      </div>
+    </div>
+
+    <div class="pane">
+      <div class="pane-header">
+        <span>ZEPHYR UART0 CONSOLE &amp; WASM3 TRACE</span>
+        <span id="gdbInfo">GDB :3333</span>
+      </div>
+      <div class="pane-body" id="uartPane">
+        <pre id="uartLog"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('waveCanvas');
+    const ctx = canvas.getContext('2d');
+    const txTableBody = document.getElementById('txTableBody');
+    const regGrid = document.getElementById('regGrid');
+    const uartLog = document.getElementById('uartLog');
+    const uartPane = document.getElementById('uartPane');
+    const wsStatus = document.getElementById('wsStatus');
+    const usbStatus = document.getElementById('usbStatus');
+    const txCountBadge = document.getElementById('txCountBadge');
+    const compressCheckbox = document.getElementById('compressIdle');
+    const cursorReadout = document.getElementById('cursorReadout');
+    const lastRegSpan = document.getElementById('lastRegSpan');
+
+    let transactions = [];
+    let segments = [];
+    let totalVirtualNs = 100_000;
+    let viewStartVNs = 0;
+    let viewEndVNs = 100_000;
+    let selectedTxId = null;
+    let hoverX = null;
+    let isDragging = false;
+    let dragLastX = 0;
+    let regs = new Uint8Array(256);
+    let lastHotReg = -1;
+
+    const GAP_VIRTUAL_NS = 25_000; // 25 us visual spacer when Compress Idle Gaps is checked
+
+    function rebuildTimeline() {
+      segments = [];
+      if (transactions.length === 0) {
+        totalVirtualNs = 100_000;
+        return;
+      }
+      const compress = compressCheckbox.checked;
+      if (!compress) {
+        const t0 = Math.max(0, transactions[0].startNs - 10_000);
+        const t1 = transactions[transactions.length - 1].endNs + 10_000;
+        segments.push({
+          realStart: t0,
+          realEnd: t1,
+          virtStart: 0,
+          virtEnd: Math.max(t1 - t0, 1000),
+          tx: null,
+          gapBeforeNs: 0,
+        });
+        totalVirtualNs = segments[0].virtEnd;
+        return;
+      }
+
+      let vCursor = 0;
+      const padNs = 5_000;
+      for (let i = 0; i < transactions.length; i++) {
+        const tx = transactions[i];
+        const gapNs = i > 0 ? Math.max(0, tx.startNs - transactions[i - 1].endNs) : 0;
+        if (i > 0) {
+          vCursor += GAP_VIRTUAL_NS;
+        }
+        const rStart = Math.max(0, tx.startNs - padNs);
+        const rEnd = tx.endNs + padNs;
+        const dur = Math.max(rEnd - rStart, 1_000);
+        segments.push({
+          realStart: rStart,
+          realEnd: rEnd,
+          virtStart: vCursor,
+          virtEnd: vCursor + dur,
+          tx,
+          gapBeforeNs: gapNs,
+        });
+        vCursor += dur;
+      }
+      totalVirtualNs = Math.max(vCursor, 10_000);
+    }
+
+    function fitAll() {
+      rebuildTimeline();
+      viewStartVNs = 0;
+      viewEndVNs = totalVirtualNs;
+      drawWaveforms();
+    }
+
+    function focusTransaction(txId) {
+      selectedTxId = txId;
+      renderTxSelection();
+      rebuildTimeline();
+      const compress = compressCheckbox.checked;
+      if (compress) {
+        const seg = segments.find((s) => s.tx && s.tx.id === txId);
+        if (seg) {
+          const margin = (seg.virtEnd - seg.virtStart) * 0.08;
+          viewStartVNs = Math.max(0, seg.virtStart - margin);
+          viewEndVNs = Math.min(totalVirtualNs, seg.virtEnd + margin);
+        }
+      } else {
+        const tx = transactions.find((t) => t.id === txId);
+        if (tx && segments[0]) {
+          const base = segments[0].realStart;
+          const dur = tx.endNs - tx.startNs;
+          viewStartVNs = Math.max(0, tx.startNs - base - dur * 0.1);
+          viewEndVNs = tx.endNs - base + dur * 0.1;
+        }
+      }
+      drawWaveforms();
+    }
+
+    function virtToX(vNs, w) {
+      const labelW = 70;
+      const plotW = Math.max(1, w - labelW - 12);
+      return labelW + ((vNs - viewStartVNs) / Math.max(1, viewEndVNs - viewStartVNs)) * plotW;
+    }
+
+    function xToVirt(x, w) {
+      const labelW = 70;
+      const plotW = Math.max(1, w - labelW - 12);
+      return viewStartVNs + ((x - labelW) / plotW) * (viewEndVNs - viewStartVNs);
+    }
+
+    function virtToReal(vNs) {
+      for (const seg of segments) {
+        if (vNs >= seg.virtStart && vNs <= seg.virtEnd) {
+          return seg.realStart + (vNs - seg.virtStart);
+        }
+      }
+      return null;
+    }
+
+    function realToX(realNs, seg, w) {
+      const vNs = seg.virtStart + (realNs - seg.realStart);
+      return virtToX(vNs, w);
+    }
+
+    function annotationColor(kind) {
+      switch (kind) {
+        case 'START': return '#059669';
+        case 'RESTART': return '#7c3aed';
+        case 'ADDR': return '#4f46e5';
+        case 'ACK': return '#0d9488';
+        case 'NACK': return '#dc2626';
+        case 'DATA': return '#2563eb';
+        case 'STOP': return '#475569';
+        default: return '#334155';
+      }
+    }
+
+    function drawSignalTrack(edges, segStartNs, segEndNs, seg, w, yHigh, yLow, strokeStyle, getBit) {
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+
+      let curVal = 1;
+      let started = false;
+      const xStart = realToX(segStartNs, seg, w);
+      ctx.moveTo(xStart, yHigh);
+      started = true;
+
+      for (const edge of edges) {
+        const val = getBit(edge);
+        if (edge.tNs <= segStartNs) {
+          curVal = val;
+          continue;
+        }
+        if (edge.tNs > segEndNs) break;
+        const x = realToX(edge.tNs, seg, w);
+        const prevY = curVal ? yHigh : yLow;
+        const nextY = val ? yHigh : yLow;
+        ctx.lineTo(x, prevY);
+        if (prevY !== nextY) {
+          ctx.lineTo(x, nextY);
+        }
+        curVal = val;
+      }
+
+      const xEnd = realToX(segEndNs, seg, w);
+      ctx.lineTo(xEnd, curVal ? yHigh : yLow);
+      ctx.stroke();
+    }
+
+    function drawWaveforms() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+      }
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      const labelW = 70;
+
+      ctx.fillStyle = '#070a10';
+      ctx.fillRect(0, 0, w, h);
+
+      // Channel lane backgrounds
+      const sclTop = 44, sclBot = 104;
+      const sdaTop = 126, sdaBot = 186;
+      const decTop = 208, decH = 28;
+
+      ctx.fillStyle = '#0d1320';
+      ctx.fillRect(labelW, sclTop - 8, w - labelW, sclBot - sclTop + 16);
+      ctx.fillRect(labelW, sdaTop - 8, w - labelW, sdaBot - sdaTop + 16);
+
+      // Grid lines
+      ctx.strokeStyle = '#162033';
+      ctx.lineWidth = 1;
+      const gridCount = 10;
+      ctx.font = '10px monospace';
+      ctx.fillStyle = '#64748b';
+      for (let i = 0; i <= gridCount; i++) {
+        const gx = labelW + ((w - labelW - 12) * i) / gridCount;
+        ctx.beginPath();
+        ctx.moveTo(gx, 24);
+        ctx.lineTo(gx, h - 12);
+        ctx.stroke();
+
+        const vNs = xToVirt(gx, w);
+        const rNs = virtToReal(vNs);
+        if (rNs !== null) {
+          ctx.fillText(`${(rNs / 1000).toFixed(1)}µs`, gx + 3, 16);
+        }
+      }
+
+      if (transactions.length === 0) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '13px monospace';
+        ctx.fillText('Waiting for I2C0 bus activity from Wasm3 workflow...', labelW + 24, h / 2);
+      } else {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(labelW, 24, w - labelW - 6, h - 28);
+        ctx.clip();
+
+        const compress = compressCheckbox.checked;
+        if (compress) {
+          for (let i = 0; i < segments.length; i++) {
+            const seg = segments[i];
+            if (seg.virtEnd < viewStartVNs || seg.virtStart > viewEndVNs) continue;
+
+            if (i > 0) {
+              const gapStartX = virtToX(segments[i - 1].virtEnd, w);
+              const gapEndX = virtToX(seg.virtStart, w);
+              ctx.fillStyle = '#111827';
+              ctx.fillRect(gapStartX, 24, Math.max(2, gapEndX - gapStartX), h - 28);
+              if (gapEndX - gapStartX > 36) {
+                ctx.fillStyle = '#f59e0b';
+                ctx.font = '10px monospace';
+                const gapMs = seg.gapBeforeNs >= 1_000_000
+                  ? `+${(seg.gapBeforeNs / 1e6).toFixed(2)}ms`
+                  : `+${(seg.gapBeforeNs / 1e3).toFixed(1)}µs`;
+                ctx.fillText(gapMs, gapStartX + 4, h - 18);
+              }
+            }
+
+            drawSignalTrack(seg.tx.edges, seg.realStart, seg.realEnd, seg, w, sclTop, sclBot, '#38bdf8', (e) => e.scl);
+            drawSignalTrack(seg.tx.edges, seg.realStart, seg.realEnd, seg, w, sdaTop, sdaBot, '#34d399', (e) => e.sda);
+
+            for (const ann of seg.tx.annotations) {
+              const x1 = realToX(ann.startNs, seg, w);
+              const x2 = realToX(ann.endNs, seg, w);
+              const bw = Math.max(2, x2 - x1 - 1);
+              ctx.fillStyle = annotationColor(ann.kind);
+              ctx.fillRect(x1, decTop, bw, decH);
+              if (bw > 16) {
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '11px monospace';
+                ctx.fillText(ann.label, x1 + 4, decTop + 18, bw - 6);
+              }
+            }
+          }
+        } else if (segments[0]) {
+          const seg = segments[0];
+          const allEdges = transactions.flatMap((t) => t.edges);
+          drawSignalTrack(allEdges, seg.realStart, seg.realEnd, seg, w, sclTop, sclBot, '#38bdf8', (e) => e.scl);
+          drawSignalTrack(allEdges, seg.realStart, seg.realEnd, seg, w, sdaTop, sdaBot, '#34d399', (e) => e.sda);
+
+          for (const tx of transactions) {
+            for (const ann of tx.annotations) {
+              const x1 = realToX(ann.startNs, seg, w);
+              const x2 = realToX(ann.endNs, seg, w);
+              if (x2 < labelW || x1 > w) continue;
+              const bw = Math.max(2, x2 - x1 - 1);
+              ctx.fillStyle = annotationColor(ann.kind);
+              ctx.fillRect(x1, decTop, bw, decH);
+              if (bw > 16) {
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '11px monospace';
+                ctx.fillText(ann.label, x1 + 4, decTop + 18, bw - 6);
+              }
+            }
+          }
+        }
+
+        if (hoverX !== null && hoverX >= labelW) {
+          ctx.strokeStyle = '#e2e8f088';
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(hoverX, 24);
+          ctx.lineTo(hoverX, h - 10);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+      }
+
+      // Left channel labels
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, labelW, h);
+      ctx.strokeStyle = '#26324d';
+      ctx.beginPath();
+      ctx.moveTo(labelW, 0);
+      ctx.lineTo(labelW, h);
+      ctx.stroke();
+
+      ctx.font = 'bold 12px monospace';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('SCL', 14, (sclTop + sclBot) / 2 + 4);
+      ctx.fillStyle = '#34d399';
+      ctx.fillText('SDA', 14, (sdaTop + sdaBot) / 2 + 4);
+      ctx.fillStyle = '#a5b4fc';
+      ctx.fillText('I2C', 14, decTop + 18);
+
+      ctx.restore();
+    }
+
+    function renderTxSelection() {
+      for (const row of txTableBody.querySelectorAll('tr.tx-row')) {
+        row.classList.toggle('selected', Number(row.dataset.id) === selectedTxId);
+      }
+    }
+
+    function appendTxRow(tx) {
+      const tr = document.createElement('tr');
+      tr.className = 'tx-row';
+      tr.dataset.id = tx.id;
+      const startUs = (tx.startNs / 1000).toFixed(2);
+      const durUs = ((tx.endNs - tx.startNs) / 1000).toFixed(2);
+      tr.innerHTML = `
+        <td>${tx.id}</td>
+        <td>${startUs}</td>
+        <td>${durUs}</td>
+        <td>0x${tx.address.toString(16).padStart(2, '0')}</td>
+        <td>${tx.summary}</td>
+      `;
+      tr.addEventListener('click', () => focusTransaction(tx.id));
+      txTableBody.appendChild(tr);
+      txCountBadge.textContent = `${transactions.length} Transactions`;
+    }
+
+    function renderRegisters() {
+      regGrid.innerHTML = '';
+      for (let i = 0; i < 64; i++) {
+        const val = regs[i];
+        const div = document.createElement('div');
+        div.className = 'reg-cell' + (val !== 0 ? ' nonzero' : '') + (i === lastHotReg ? ' hot' : '');
+        div.innerHTML = `<span class="addr">0x${i.toString(16).padStart(2, '0').toUpperCase()}</span>0x${val.toString(16).padStart(2, '0').toUpperCase()}`;
+        regGrid.appendChild(div);
+      }
+      lastRegSpan.textContent = `STATUS=0x${regs[0x02].toString(16).padStart(2, '0')} DATA=0x${regs[0x10].toString(16).padStart(2, '0')}`;
+    }
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const anchorV = xToVirt(x, rect.width);
+      const factor = e.deltaY < 0 ? 0.78 : 1.28;
+      const curSpan = Math.max(500, viewEndVNs - viewStartVNs);
+      const newSpan = Math.min(totalVirtualNs * 1.5, Math.max(1_000, curSpan * factor));
+      const ratio = (anchorV - viewStartVNs) / curSpan;
+      viewStartVNs = anchorV - ratio * newSpan;
+      viewEndVNs = viewStartVNs + newSpan;
+      drawWaveforms();
+    }, { passive: false });
+
+    canvas.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      dragLastX = e.clientX;
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+    window.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      hoverX = e.clientX - rect.left;
+      const vNs = xToVirt(hoverX, rect.width);
+      const rNs = virtToReal(vNs);
+      if (rNs !== null) {
+        cursorReadout.textContent = `t = ${(rNs / 1000).toFixed(2)} µs (${(rNs / 1e6).toFixed(4)} ms)`;
+      }
+      if (isDragging) {
+        const dx = e.clientX - dragLastX;
+        dragLastX = e.clientX;
+        const plotW = Math.max(1, rect.width - 82);
+        const dVirt = -(dx / plotW) * (viewEndVNs - viewStartVNs);
+        viewStartVNs += dVirt;
+        viewEndVNs += dVirt;
+      }
+      drawWaveforms();
+    });
+
+    document.getElementById('fitBtn').addEventListener('click', fitAll);
+    document.getElementById('zoomInBtn').addEventListener('click', () => {
+      const mid = (viewStartVNs + viewEndVNs) / 2;
+      const half = Math.max(500, ((viewEndVNs - viewStartVNs) / 2) * 0.7);
+      viewStartVNs = mid - half;
+      viewEndVNs = mid + half;
+      drawWaveforms();
+    });
+    document.getElementById('zoomOutBtn').addEventListener('click', () => {
+      const mid = (viewStartVNs + viewEndVNs) / 2;
+      const half = Math.min(totalVirtualNs, ((viewEndVNs - viewStartVNs) / 2) * 1.4);
+      viewStartVNs = mid - half;
+      viewEndVNs = mid + half;
+      drawWaveforms();
+    });
+    document.getElementById('vcdBtn').addEventListener('click', () => {
+      window.location.href = '/api/capture.vcd';
+    });
+    document.getElementById('clearBtn').addEventListener('click', async () => {
+      await fetch('/api/clear', { method: 'POST' });
+    });
+    document.getElementById('switchZephyrBtn').addEventListener('click', async () => {
+      await fetch('/api/switch-fw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ firmware: 'zephyr' }),
+      });
+    });
+    document.getElementById('switchBmBtn').addEventListener('click', async () => {
+      await fetch('/api/switch-fw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ firmware: 'baremetal' }),
+      });
+    });
+    compressCheckbox.addEventListener('change', fitAll);
+    window.addEventListener('resize', drawWaveforms);
+
+    function connectWS() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${location.host}/ws`);
+      ws.onopen = () => {
+        wsStatus.textContent = 'Live';
+        wsStatus.className = 'badge ok';
+      };
+      ws.onclose = () => {
+        wsStatus.textContent = 'Reconnecting...';
+        wsStatus.className = 'badge err';
+        setTimeout(connectWS, 1000);
+      };
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'snapshot') {
+          if (msg.firmware) {
+            document.getElementById('fwBadge').textContent = `FW: ${msg.firmware}`;
+          }
+          transactions = msg.transactions || [];
+          txTableBody.innerHTML = '';
+          for (const tx of transactions) appendTxRow(tx);
+          if (msg.registers) {
+            regs = new Uint8Array(msg.registers);
+            renderRegisters();
+          }
+          if (msg.uartLog) {
+            uartLog.textContent = msg.uartLog;
+            uartPane.scrollTop = uartPane.scrollHeight;
+          }
+          usbStatus.textContent = msg.usbConnected ? 'USB: Configured' : 'USB: Enumerating';
+          usbStatus.className = msg.usbConnected ? 'badge ok' : 'badge';
+          fitAll();
+        } else if (msg.type === 'i2c_tx') {
+          const wasAtFullView = transactions.length === 0 || viewEndVNs >= totalVirtualNs * 0.95;
+          transactions.push(msg.tx);
+          appendTxRow(msg.tx);
+          rebuildTimeline();
+          if (wasAtFullView) {
+            viewStartVNs = 0;
+            viewEndVNs = totalVirtualNs;
+          }
+          drawWaveforms();
+        } else if (msg.type === 'regs') {
+          regs = new Uint8Array(msg.registers);
+          lastHotReg = msg.lastReg ?? -1;
+          renderRegisters();
+        } else if (msg.type === 'uart') {
+          uartLog.textContent += msg.text;
+          uartPane.scrollTop = uartPane.scrollHeight;
+        } else if (msg.type === 'usb_state') {
+          usbStatus.textContent = msg.connected ? 'USB: Configured' : 'USB: Enumerating';
+          usbStatus.className = msg.connected ? 'badge ok' : 'badge';
+        } else if (msg.type === 'cleared') {
+          transactions = [];
+          txTableBody.innerHTML = '';
+          txCountBadge.textContent = '0 Transactions';
+          fitAll();
+        } else if (msg.type === 'fw_switched') {
+          document.getElementById('fwBadge').textContent = `FW: ${msg.firmware}`;
+          transactions = [];
+          txTableBody.innerHTML = '';
+          uartLog.textContent = '';
+          txCountBadge.textContent = '0 Transactions';
+          if (msg.registers) {
+            regs = new Uint8Array(msg.registers);
+            renderRegisters();
+          }
+          fitAll();
+        }
+      };
+    }
+
+    renderRegisters();
+    drawWaveforms();
+    connectWS();
+  </script>
+</body>
+</html>

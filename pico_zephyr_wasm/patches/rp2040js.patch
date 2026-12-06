@@ -1,0 +1,210 @@
+diff --git a/src/gdb/gdb-server.ts b/src/gdb/gdb-server.ts
+index 472e89a..8b13c44 100644
+--- a/src/gdb/gdb-server.ts
++++ b/src/gdb/gdb-server.ts
+@@ -81,20 +81,33 @@ export class GDBServer {
+   public logger: Logger = new ConsoleLogger(LogLevel.Warn, true);
+ 
+   private readonly connections = new Set<GDBConnection>();
++  private readonly breakpoints = new Map<number, number>();
+ 
+   constructor(readonly target: IGDBTarget) {}
+ 
+   processGDBMessage(cmd: string) {
+     const { rp2040 } = this.target;
+     const { core } = rp2040;
+-    if (cmd === 'Hg0') {
++    if (cmd[0] === 'H') {
+       return gdbMessage('OK');
+     }
+ 
+     switch (cmd[0]) {
+       case '?':
++        this.target.stop();
+         return gdbMessage(STOP_REPLY_TRAP);
+ 
++      case 'D': {
++        for (const [addr, orig] of this.breakpoints.entries()) {
++          rp2040.writeUint16(addr, orig);
++        }
++        this.breakpoints.clear();
++        if (!this.target.executing) {
++          this.target.execute();
++        }
++        return gdbMessage('OK');
++      }
++
+       case 'q':
+         // Query things
+         if (cmd.startsWith('qSupported:')) {
+@@ -253,6 +266,37 @@ export class GDBServer {
+         }
+         return gdbMessage('OK');
+       }
++
++      case 'Z': {
++        // Insert software/hardware breakpoint (Z0,addr,kind / Z1,addr,kind)
++        const parts = cmd.substring(1).split(',');
++        const type = parts[0];
++        if (type === '0' || type === '1') {
++          const addr = (parseInt(parts[1], 16) & ~1) >>> 0;
++          if (!this.breakpoints.has(addr)) {
++            this.breakpoints.set(addr, rp2040.readUint16(addr));
++            rp2040.writeUint16(addr, 0xbe00); // Thumb BKPT #0
++          }
++          return gdbMessage('OK');
++        }
++        return gdbMessage('');
++      }
++
++      case 'z': {
++        // Remove software/hardware breakpoint (z0,addr,kind / z1,addr,kind)
++        const parts = cmd.substring(1).split(',');
++        const type = parts[0];
++        if (type === '0' || type === '1') {
++          const addr = (parseInt(parts[1], 16) & ~1) >>> 0;
++          const orig = this.breakpoints.get(addr);
++          if (orig !== undefined) {
++            rp2040.writeUint16(addr, orig);
++            this.breakpoints.delete(addr);
++          }
++          return gdbMessage('OK');
++        }
++        return gdbMessage('');
++      }
+     }
+ 
+     return gdbMessage('');
+diff --git a/src/peripherals/i2c.ts b/src/peripherals/i2c.ts
+index 0389309..a2dccb3 100644
+--- a/src/peripherals/i2c.ts
++++ b/src/peripherals/i2c.ts
+@@ -222,6 +222,19 @@ export class RPI2C extends BasePeripheral implements Peripheral {
+     }
+   }
+ 
++  protected updateTxEmpty() {
++    const enabled = !!(this.enable & ENABLE);
++    const belowThreshold = this.txFIFO.itemCount <= this.txThreshold;
++    const txEmpty =
++      enabled && belowThreshold && (!(this.control & TX_EMPTY_CTRL) || !this.busy);
++    if (txEmpty) {
++      this.intRaw |= R_TX_EMPTY;
++    } else {
++      this.intRaw &= ~R_TX_EMPTY;
++    }
++    this.checkInterrupts();
++  }
++
+   protected abort(reason: number) {
+     this.abortSource &= ~TX_FLUSH_CNT_MASK;
+     this.abortSource |= reason | (this.txFIFO.itemCount << TX_FLUSH_CNT_SHIFT);
+@@ -253,9 +266,7 @@ export class RPI2C extends BasePeripheral implements Peripheral {
+     } else {
+       this.onWriteByte(cmd & 0xff);
+     }
+-    if (this.txFIFO.itemCount <= this.txThreshold) {
+-      this.setInterrupts(R_TX_EMPTY);
+-    }
++    this.updateTxEmpty();
+   }
+ 
+   protected pushRX(value: number) {
+@@ -339,6 +350,7 @@ export class RPI2C extends BasePeripheral implements Peripheral {
+     } else {
+       this.nextCommand();
+     }
++    this.updateTxEmpty();
+   }
+ 
+   arbitrationLost() {
+@@ -442,10 +454,8 @@ export class RPI2C extends BasePeripheral implements Peripheral {
+       case IC_FS_SPKLEN:
+         return this.spikelen & 0xff;
+       case IC_COMP_PARAM_1:
+-        // From the datasheet:
+-        // Note This register is not implemented and therefore reads as 0. If it was implemented it would be a constant read-only
+-        // register that contains encoded information about the component's parameter settings.
+-        return 0;
++        // RP2040 DW_apb_i2c hardware parameters: 16-byte TX/RX FIFOs, Fast Mode, 32-bit APB
++        return 0x000f0f7a;
+       case IC_COMP_VERSION:
+         return 0x3230312a;
+       case IC_COMP_TYPE:
+@@ -476,11 +486,17 @@ export class RPI2C extends BasePeripheral implements Peripheral {
+           this.setInterrupts(R_TX_OVER);
+         } else {
+           this.txFIFO.push(value);
+-          this.clearInterrupts(R_TX_EMPTY);
++          this.updateTxEmpty();
+           this.nextCommand();
++          this.updateTxEmpty();
+         }
+         return;
+ 
++      case IC_INTR_MASK:
++        this.intEnable = value & 0x3fff;
++        this.updateTxEmpty();
++        return;
++
+       case IC_SS_SCL_HCNT:
+         this.ssClockHighPeriod = value & 0xffff;
+         return;
+@@ -517,6 +533,7 @@ export class RPI2C extends BasePeripheral implements Peripheral {
+         if (this.txThreshold > this.txFIFO.size) {
+           this.txThreshold = this.txFIFO.size;
+         }
++        this.updateTxEmpty();
+         return;
+ 
+       case IC_ENABLE:
+@@ -536,6 +553,7 @@ export class RPI2C extends BasePeripheral implements Peripheral {
+         }
+         this.enable = value;
+         this.nextCommand(); // TX_CMD_BLOCK may have changed
++        this.updateTxEmpty();
+         return;
+ 
+       case IC_FS_SPKLEN:
+diff --git a/src/peripherals/ppb.ts b/src/peripherals/ppb.ts
+index 917252e..761808a 100644
+--- a/src/peripherals/ppb.ts
++++ b/src/peripherals/ppb.ts
+@@ -58,6 +58,7 @@ export class RPPPB extends BasePeripheral implements Peripheral {
+     if (this.systickIntEnable) {
+       this.rp2040.core.pendingSystick = true;
+       this.rp2040.core.interruptsUpdated = true;
++      this.rp2040.core.waiting = false;
+     }
+     this.systickTimer.set(this.systickReload);
+   });
+@@ -240,10 +241,14 @@ export class RPPPB extends BasePeripheral implements Peripheral {
+         this.systickTimer.enable = value & (1 << 0) ? true : false;
+         return;
+       case SYST_CVR:
+-        this.systickTimer.set(0);
++        this.systickCountFlag = false;
++        this.systickTimer.set(this.systickReload || 0xffffff);
+         return;
+       case SYST_RVR:
+-        this.systickReload = value;
++        this.systickReload = value & 0xffffff;
++        if (this.systickReload > 0) {
++          this.systickTimer.top = this.systickReload;
++        }
+         return;
+ 
+       default:
+diff --git a/src/usb/cdc.ts b/src/usb/cdc.ts
+index 486d022..6e8c59f 100644
+--- a/src/usb/cdc.ts
++++ b/src/usb/cdc.ts
+@@ -143,7 +143,7 @@ export class USBCDC {
+       createSetupPacket({
+         dataDirection: DataDirection.HostToDevice,
+         type: SetupType.Class,
+-        recipient: SetupRecipient.Device,
++        recipient: SetupRecipient.Interface,
+         bRequest: CDC_REQUEST_SET_CONTROL_LINE_STATE,
+         wValue: value,
+         wIndex: interfaceNumber,

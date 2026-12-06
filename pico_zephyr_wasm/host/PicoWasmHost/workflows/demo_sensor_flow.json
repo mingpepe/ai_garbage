@@ -1,0 +1,129 @@
+{
+  "name": "I2C Sensor Async Conversion & Conditional Branching",
+  "steps": [
+    {
+      "op": "read_reg",
+      "addr": "0x42",
+      "reg": "0x00",
+      "save_as": "who_am_i"
+    },
+    {
+      "op": "emit",
+      "tag": 1,
+      "var": "who_am_i"
+    },
+    {
+      "op": "if",
+      "condition": { "lhs": "who_am_i", "cmp": "eq", "rhs": "0xA5" },
+      "then": [
+        {
+          "op": "write_reg",
+          "addr": "0x42",
+          "reg": "0x03",
+          "value": "0x3C"
+        },
+        {
+          "op": "write_reg",
+          "addr": "0x42",
+          "reg": "0x01",
+          "value": "0x01"
+        },
+        {
+          "op": "read_reg",
+          "addr": "0x42",
+          "reg": "0x02",
+          "save_as": "early_status"
+        },
+        {
+          "op": "emit",
+          "tag": 2,
+          "var": "early_status"
+        },
+        {
+          "op": "if",
+          "condition": { "lhs": "early_status", "cmp": "bit_set", "rhs": "0x80" },
+          "then": [
+            {
+              "op": "write_reg",
+              "addr": "0x42",
+              "reg": "0x20",
+              "value": "0xEE"
+            },
+            {
+              "op": "return",
+              "value": -10
+            }
+          ],
+          "else": [
+            {
+              "op": "delay_ms",
+              "ms": 10
+            },
+            {
+              "op": "read_reg",
+              "addr": "0x42",
+              "reg": "0x02",
+              "save_as": "ready_status"
+            },
+            {
+              "op": "emit",
+              "tag": 3,
+              "var": "ready_status"
+            },
+            {
+              "op": "if",
+              "condition": { "lhs": "ready_status", "cmp": "bit_set", "rhs": "0x80" },
+              "then": [
+                {
+                  "op": "read_reg",
+                  "addr": "0x42",
+                  "reg": "0x10",
+                  "save_as": "sensor_data"
+                },
+                {
+                  "op": "emit",
+                  "tag": 4,
+                  "var": "sensor_data"
+                },
+                {
+                  "op": "write_reg",
+                  "addr": "0x42",
+                  "reg": "0x20",
+                  "from_var": "sensor_data"
+                },
+                {
+                  "op": "return",
+                  "var": "sensor_data"
+                }
+              ],
+              "else": [
+                {
+                  "op": "write_reg",
+                  "addr": "0x42",
+                  "reg": "0x21",
+                  "value": "0x02"
+                },
+                {
+                  "op": "return",
+                  "value": -2
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "else": [
+        {
+          "op": "write_reg",
+          "addr": "0x42",
+          "reg": "0x21",
+          "value": "0x01"
+        },
+        {
+          "op": "return",
+          "value": -1
+        }
+      ]
+    }
+  ]
+}

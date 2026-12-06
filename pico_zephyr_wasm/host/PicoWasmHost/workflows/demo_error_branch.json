@@ -1,0 +1,59 @@
+{
+  "name": "Device ID Mismatch -> Else Error Branch",
+  "steps": [
+    {
+      "op": "read_reg",
+      "addr": "0x42",
+      "reg": "0x00",
+      "save_as": "who_am_i"
+    },
+    {
+      "op": "emit",
+      "tag": 10,
+      "var": "who_am_i"
+    },
+    {
+      "op": "if",
+      "condition": { "lhs": "who_am_i", "cmp": "eq", "rhs": "0xFF" },
+      "then": [
+        {
+          "op": "write_reg",
+          "addr": "0x42",
+          "reg": "0x20",
+          "value": "0x11"
+        },
+        {
+          "op": "return",
+          "value": 1
+        }
+      ],
+      "else": [
+        {
+          "op": "delay_ms",
+          "ms": 5
+        },
+        {
+          "op": "write_reg",
+          "addr": "0x42",
+          "reg": "0x21",
+          "value": "0xE1"
+        },
+        {
+          "op": "read_reg",
+          "addr": "0x42",
+          "reg": "0x21",
+          "save_as": "err_flag"
+        },
+        {
+          "op": "emit",
+          "tag": 11,
+          "var": "err_flag"
+        },
+        {
+          "op": "return",
+          "var": "err_flag"
+        }
+      ]
+    }
+  ]
+}

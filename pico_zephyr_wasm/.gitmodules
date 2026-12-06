@@ -1,0 +1,10 @@
+[submodule "submodules/rp2040js"]
+	path = submodules/rp2040js
+	url = https://github.com/wokwi/rp2040js.git
+[submodule "submodules/wasm3"]
+	path = submodules/wasm3
+	url = https://github.com/wasm3/wasm3.git
+[submodule "submodules/zephyr"]
+	path = submodules/zephyr
+	url = https://github.com/zephyrproject-rtos/zephyr.git
+	branch = v3.7-branch

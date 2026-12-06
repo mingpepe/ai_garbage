@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 920" width="1480" height="920" font-family="'JetBrains Mono', 'Fira Code', 'Segoe UI', monospace">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090d16"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+    </marker>
+    <marker id="arrowPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#c084fc"/>
+    </marker>
+  </defs>
+
+  <rect width="1480" height="920" fill="url(#bgGrad)"/>
+
+  <!-- Title -->
+  <text x="40" y="44" fill="#f8fafc" font-size="22" font-weight="bold">End-to-End Byte &amp; Signal Lifecycle: JSON Workflow -&gt; USB Frame -&gt; Wasm3 Linear Memory -&gt; I2C Waveform</text>
+  <text x="40" y="68" fill="#94a3b8" font-size="13">Concrete trace of a single I2C Register Write/Read step across .NET 10 Host, RP2040 USB DPRAM, Wasm3 VM, and DW_apb_i2c0</text>
+
+  <!-- STAGE 1: JSON + 8-Byte Instruction -->
+  <rect x="40" y="95" width="670" height="215" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+  <rect x="40" y="95" width="670" height="32" rx="10" fill="#0c4a6e"/>
+  <text x="58" y="116" fill="#e0f2fe" font-size="14" font-weight="bold">STAGE 1 — .NET 10 WorkflowBytecodeCompiler (JSON AST -&gt; 8-Byte Fixed Instruction)</text>
+
+  <rect x="60" y="142" width="285" height="150" rx="6" fill="#020617" stroke="#334155"/>
+  <text x="74" y="162" fill="#38bdf8" font-size="12" font-weight="bold">workflows/demo_sensor_flow.json</text>
+  <text x="74" y="184" fill="#cbd5e1" font-size="12">{</text>
+  <text x="88" y="202" fill="#93c5fd" font-size="12">"op": "write_reg",</text>
+  <text x="88" y="220" fill="#cbd5e1" font-size="12">"addr": "0x42",</text>
+  <text x="88" y="238" fill="#cbd5e1" font-size="12">"reg":  "0x10",</text>
+  <text x="88" y="256" fill="#cbd5e1" font-size="12">"value": "0x01"</text>
+  <text x="74" y="274" fill="#cbd5e1" font-size="12">}</text>
+
+  <line x1="350" y1="215" x2="392" y2="215" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowCyan)"/>
+
+  <rect x="400" y="142" width="292" height="150" rx="6" fill="#020617" stroke="#38bdf8"/>
+  <text x="414" y="162" fill="#7dd3fc" font-size="12" font-weight="bold">8-Byte Little-Endian VM Instruction</text>
+  <!-- Byte boxes -->
+  <rect x="414" y="176" width="52" height="44" fill="#1e293b" stroke="#38bdf8"/>
+  <text x="425" y="194" fill="#94a3b8" font-size="10">Byte 0</text>
+  <text x="424" y="211" fill="#f8fafc" font-size="12" font-weight="bold">0x01</text>
+
+  <rect x="466" y="176" width="52" height="44" fill="#1e293b" stroke="#38bdf8"/>
+  <text x="477" y="194" fill="#94a3b8" font-size="10">Byte 1</text>
+  <text x="476" y="211" fill="#f8fafc" font-size="12" font-weight="bold">0x42</text>
+
+  <rect x="518" y="176" width="52" height="44" fill="#1e293b" stroke="#38bdf8"/>
+  <text x="529" y="194" fill="#94a3b8" font-size="10">Byte 2</text>
+  <text x="528" y="211" fill="#f8fafc" font-size="12" font-weight="bold">0x10</text>
+
+  <rect x="570" y="176" width="52" height="44" fill="#1e293b" stroke="#38bdf8"/>
+  <text x="581" y="194" fill="#94a3b8" font-size="10">Byte 3</text>
+  <text x="580" y="211" fill="#f8fafc" font-size="12" font-weight="bold">0x00</text>
+
+  <rect x="622" y="176" width="58" height="44" fill="#1e293b" stroke="#fbbf24"/>
+  <text x="628" y="194" fill="#fcd34d" font-size="10">B4..B7</text>
+  <text x="631" y="211" fill="#fef08a" font-size="12" font-weight="bold">0x01</text>
+
+  <text x="414" y="242" fill="#94a3b8" font-size="11">op=WRITE_REG(0x01) a=addr(0x42)</text>
+  <text x="414" y="260" fill="#94a3b8" font-size="11">b=reg(0x10) c=mode(0:imm) imm32=1</text>
+  <text x="414" y="278" fill="#38bdf8" font-size="11">Total program = N * 8 bytes (max 512 ins)</text>
+
+  <!-- STAGE 2: USB CDC Binary Frame -->
+  <rect x="750" y="95" width="690" height="215" rx="10" fill="#0f172a" stroke="#fbbf24" stroke-width="2"/>
+  <rect x="750" y="95" width="690" height="32" rx="10" fill="#78350f"/>
+  <text x="768" y="116" fill="#fef3c7" font-size="14" font-weight="bold">STAGE 2 — PicoUsbCdcClient Frame &amp; IPicoUsbTransport (Socket / libusb-1.0)</text>
+
+  <line x1="710" y1="202" x2="746" y2="202" stroke="#fbbf24" stroke-width="2.5" marker-end="url(#arrowAmber)"/>
+
+  <!-- Frame structure -->
+  <rect x="770" y="146" width="84" height="52" fill="#1e293b" stroke="#fbbf24"/>
+  <text x="782" y="166" fill="#fcd34d" font-size="10">MAGIC (2B)</text>
+  <text x="779" y="186" fill="#f8fafc" font-size="12" font-weight="bold">A5 5A</text>
+
+  <rect x="854" y="146" width="76" height="52" fill="#1e293b" stroke="#fbbf24"/>
+  <text x="866" y="166" fill="#fcd34d" font-size="10">CMD (1B)</text>
+  <text x="872" y="186" fill="#f8fafc" font-size="12" font-weight="bold">0x02</text>
+
+  <rect x="930" y="146" width="76" height="52" fill="#1e293b" stroke="#fbbf24"/>
+  <text x="944" y="166" fill="#fcd34d" font-size="10">SEQ (1B)</text>
+  <text x="948" y="186" fill="#f8fafc" font-size="12" font-weight="bold">0x02</text>
+
+  <rect x="1006" y="146" width="96" height="52" fill="#1e293b" stroke="#fbbf24"/>
+  <text x="1016" y="166" fill="#fcd34d" font-size="10">LEN_LE (2B)</text>
+  <text x="1024" y="186" fill="#f8fafc" font-size="12" font-weight="bold">0x00A8</text>
+
+  <rect x="1102" y="146" width="206" height="52" fill="#172554" stroke="#38bdf8"/>
+  <text x="1132" y="166" fill="#93c5fd" font-size="10">PAYLOAD (168B = 21 * 8B)</text>
+  <text x="1126" y="186" fill="#e0f2fe" font-size="12" font-weight="bold">VM Bytecode [00..20]</text>
+
+  <rect x="1308" y="146" width="112" height="52" fill="#1e293b" stroke="#34d399"/>
+  <text x="1318" y="166" fill="#6ee7b7" font-size="10">CRC16_LE (2B)</text>
+  <text x="1325" y="186" fill="#ecfdf5" font-size="12" font-weight="bold">CCITT-FFFF</text>
+
+  <text x="770" y="222" fill="#fcd34d" font-size="12">CRC Scope: ComputeCrc16Ccitt(CMD || SEQ || LEN_LE || PAYLOAD)  [Poly=0x1021, Init=0xFFFF]</text>
+  <text x="770" y="245" fill="#cbd5e1" font-size="12">• Path A (Sim): UnixSocketUsbTransport -&gt; /tmp/pico_usb_cdc.sock -&gt; USBCDC -&gt; DPRAM 0x50100000</text>
+  <text x="770" y="266" fill="#cbd5e1" font-size="12">• Path B (HW) : LibUsbBulkTransport -&gt; libusb_bulk_transfer(EP 0x01 OUT / 0x82 IN, 64B MPS)</text>
+  <text x="770" y="287" fill="#94a3b8" font-size="11">Response 0x82 RSP_EXEC_FLOW returns: [vm_status:i32][return_value:i32][trace_count:u16][traces:8B*N]</text>
+
+  <!-- STAGE 3: Wasm3 64 KiB Linear Memory & Interpreter -->
+  <rect x="40" y="350" width="1400" height="245" rx="10" fill="#0f172a" stroke="#c084fc" stroke-width="2"/>
+  <rect x="40" y="350" width="1400" height="32" rx="10" fill="#581c87"/>
+  <text x="58" y="371" fill="#f3e8ff" font-size="14" font-weight="bold">STAGE 3 — RP2040 Cortex-M0+ Firmware (Zephyr OR Bare-metal) + Wasm3 Engine (64 KiB Linear Memory)</text>
+
+  <line x1="1095" y1="310" x2="1095" y2="346" stroke="#c084fc" stroke-width="2.5" marker-end="url(#arrowPurple)"/>
+
+  <!-- Linear memory bar -->
+  <text x="64" y="408" fill="#e9d5ff" font-size="13" font-weight="bold">Wasm Module `memory` (1 Page = 65,536 Bytes via `m3_GetMemory(g_module, &amp;mem_size, 0)`)</text>
+
+  <rect x="64" y="420" width="250" height="68" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5"/>
+  <text x="78" y="442" fill="#a5b4fc" font-size="12" font-weight="bold">0x0000 .. 0x00FF (256 B)</text>
+  <text x="78" y="462" fill="#e0e7ff" font-size="12">64 Virtual Regs: R0..R63</text>
+  <text x="78" y="479" fill="#94a3b8" font-size="11">R0..R62 vars | R63 cond scratch</text>
+
+  <rect x="314" y="420" width="380" height="68" fill="#3b0764" stroke="#c084fc" stroke-width="2"/>
+  <text x="330" y="442" fill="#f3e8ff" font-size="12" font-weight="bold">0x0100 .. 0x10FF (4,096 B Program Slot)</text>
+  <text x="330" y="462" fill="#fae8ff" font-size="12">memcpy(mem + 0x0100, payload, byte_len)</text>
+  <text x="330" y="479" fill="#d8b4fe" font-size="11">PC=k fetches 8B at 0x0100 + (k &lt;&lt; 3)</text>
+
+  <rect x="694" y="420" width="246" height="68" fill="#020617" stroke="#475569" stroke-dasharray="5,4"/>
+  <text x="712" y="445" fill="#94a3b8" font-size="12" font-weight="bold">0x1100 .. 0xFFFF (60 KiB)</text>
+  <text x="712" y="466" fill="#64748b" font-size="11">Reserved / Guarded by bounds check</text>
+
+  <!-- Wasm3 Host Bridge Box -->
+  <rect x="970" y="400" width="448" height="176" rx="8" fill="#020617" stroke="#c084fc"/>
+  <text x="988" y="423" fill="#e9d5ff" font-size="13" font-weight="bold">m3_LinkRawFunction("env", ...) C Host Bindings</text>
+  <text x="988" y="448" fill="#34d399" font-size="12">1. i2c_write_reg "i(iii)" -&gt; i2c_write / bm_i2c0_write_reg</text>
+  <text x="988" y="470" fill="#38bdf8" font-size="12">2. i2c_read_reg  "i(ii)"  -&gt; i2c_write_read / bm_i2c0_read_reg</text>
+  <text x="988" y="492" fill="#fbbf24" font-size="12">3. delay_ms      "v(i)"   -&gt; k_msleep (SysTick) / TIMER_ALARM0+WFI</text>
+  <text x="988" y="514" fill="#f472b6" font-size="12">4. emit_trace    "v(iii)" -&gt; appends wasm_trace_event[pc,tag,val]</text>
+  <text x="988" y="544" fill="#94a3b8" font-size="11">Entry: m3_CallV(g_fn_run, 0x0100, instr_count)</text>
+  <text x="988" y="562" fill="#94a3b8" font-size="11">Safety: MAX_STEPS = 4096 (-110 ETIMEDOUT), PC bounds (-22 EINVAL)</text>
+
+  <text x="64" y="520" fill="#cbd5e1" font-size="12">• Shared Wasm Binary: firmware/wasm/vm.wat -&gt; vm.wasm (1,138 B) -&gt; firmware/src/vm_wasm.h (g_vm_wasm[])</text>
+  <text x="64" y="542" fill="#cbd5e1" font-size="12">• FW 1 (Zephyr v3.7): 8 KiB Wasm3 stack, Zephyr device tree &amp;i2c0 + &amp;cdc_acm_uart0, 1 kHz Cortex-M0+ SysTick</text>
+  <text x="64" y="564" fill="#cbd5e1" font-size="12">• FW 2 (Bare-metal) : Zero-RTOS, 125 MHz PLL_SYS, direct USBCTRL IRQ 5, DW_apb_i2c0 IRQ 23, 1 MHz TIMER IRQ 0</text>
+
+  <!-- STAGE 4: I2C0 Hardware & Logic Analyzer Waveform -->
+  <rect x="40" y="635" width="1400" height="250" rx="10" fill="#0f172a" stroke="#34d399" stroke-width="2"/>
+  <rect x="40" y="635" width="1400" height="32" rx="10" fill="#064e3b"/>
+  <text x="58" y="656" fill="#d1fae5" font-size="14" font-weight="bold">STAGE 4 — RP2040 DW_apb_i2c0 (0x40044000) -&gt; I2CBusWithAnalyzer -&gt; Slave 0x42 &amp; :8080 Logic Analyzer</text>
+
+  <line x1="1180" y1="595" x2="1180" y2="631" stroke="#34d399" stroke-width="2.5" marker-end="url(#arrowGreen)"/>
+
+  <text x="64" y="692" fill="#6ee7b7" font-size="12" font-weight="bold">DW_apb_i2c0 Register Sequence (100 kHz Standard Mode: HCNT=550, LCNT=625 @ 125 MHz clk_sys):</text>
+  <text x="64" y="714" fill="#cbd5e1" font-size="12">IC_TAR = 0x42  |  Write: IC_DATA_CMD = 0x0010 (REG), IC_DATA_CMD = 0x0201 (VAL + STOP_BIT9)</text>
+  <text x="64" y="734" fill="#cbd5e1" font-size="12">               |  Read : IC_DATA_CMD = 0x0000 (REG), IC_DATA_CMD = 0x0700 (RESTART_BIT10 + READ_BIT8 + STOP_BIT9)</text>
+
+  <!-- Synthesized SCL / SDA Waveform -->
+  <rect x="64" y="750" width="1352" height="118" rx="6" fill="#020617" stroke="#1e293b"/>
+  <text x="82" y="778" fill="#fbbf24" font-size="12" font-weight="bold">SCL</text>
+  <polyline fill="none" stroke="#fbbf24" stroke-width="2"
+    points="130,766 190,766 190,788 220,788 220,766 250,766 250,788 280,788 280,766 310,766 310,788 340,788 340,766 370,766 370,788 400,788 400,766 430,766 430,788 460,788 460,766 490,766 490,788 520,788 520,766 550,766 550,788 580,788 580,766 610,766 610,788 640,788 640,766 670,766 670,788 700,788 700,766 760,766 760,788 790,788 790,766 820,766 820,788 850,788 850,766 880,766 880,788 910,788 910,766 940,766 940,788 970,788 970,766 1040,766"/>
+
+  <text x="82" y="824" fill="#38bdf8" font-size="12" font-weight="bold">SDA</text>
+  <polyline fill="none" stroke="#38bdf8" stroke-width="2"
+    points="130,808 165,808 165,832 210,832 210,808 270,808 270,832 450,832 450,808 510,808 510,832 690,832 760,832 760,808 880,808 880,832 970,832 1005,832 1005,808 1040,808"/>
+
+  <!-- Protocol Decode Bubbles -->
+  <rect x="148" y="842" width="46" height="18" rx="4" fill="#065f46"/>
+  <text x="155" y="855" fill="#d1fae5" font-size="10">START</text>
+
+  <rect x="215" y="842" width="380" height="18" rx="4" fill="#1e3a8a"/>
+  <text x="275" y="855" fill="#dbeafe" font-size="10">ADDR 0x42 + W (0x84) [8 bits]</text>
+
+  <rect x="610" y="842" width="76" height="18" rx="4" fill="#065f46"/>
+  <text x="628" y="855" fill="#d1fae5" font-size="10">ACK (0)</text>
+
+  <rect x="750" y="842" width="215" height="18" rx="4" fill="#581c87"/>
+  <text x="775" y="855" fill="#f3e8ff" font-size="10">DATA REG/VAL + ACK ...</text>
+
+  <rect x="985" y="842" width="46" height="18" rx="4" fill="#7f1d1d"/>
+  <text x="994" y="855" fill="#fee2e2" font-size="10">STOP</text>
+
+  <text x="1070" y="782" fill="#34d399" font-size="12" font-weight="bold">Outputs Captured Live:</text>
+  <text x="1070" y="804" fill="#cbd5e1" font-size="11">• HTTP/WS :8080 Waveform Canvas</text>
+  <text x="1070" y="824" fill="#cbd5e1" font-size="11">• Slave 0x42 256-Reg Live Matrix</text>
+  <text x="1070" y="844" fill="#cbd5e1" font-size="11">• IEEE-1364 `i2c_capture.vcd` (1ns)</text>
+</svg>
